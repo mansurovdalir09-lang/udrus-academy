@@ -540,3 +540,69 @@ document.addEventListener('click', e => {
   if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(href)) window.ym(113719707, 'reachGoal', 'tg_click');
   else if (/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(href)) window.ym(113719707, 'reachGoal', 'yt_click');
 });
+
+/* ============================================================
+   Прогресс прослушивания аудиоуроков: продолжить с места остановки,
+   отметка «прослушано», только одно аудио играет одновременно.
+   Данные хранятся только в браузере слушателя (localStorage).
+   ============================================================ */
+(function () {
+  var audios = Array.prototype.slice.call(document.querySelectorAll('.seminar-lesson-card audio'));
+  if (!audios.length) return;
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var page = location.pathname.split('/').pop() || 'index.html';
+  function srcOf(a) { var s = a.querySelector('source'); return (s && s.getAttribute('src')) || a.getAttribute('src') || ''; }
+  function fmt(sec) { sec = Math.floor(sec); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function cardOf(a) { return a.closest('.seminar-lesson-card'); }
+  function titleOf(a) { var h = cardOf(a) && cardOf(a).querySelector('.lesson-number'); return h ? h.textContent.trim() : 'урок'; }
+  function markDone(a) {
+    var c = cardOf(a); if (!c || c.classList.contains('is-listened')) return;
+    c.classList.add('is-listened');
+    var h = c.querySelector('.seminar-lesson-card__header');
+    if (h) { var t = document.createElement('span'); t.className = 'lesson-listened'; t.textContent = '✓ Прослушано'; h.appendChild(t); }
+  }
+  var done = 0;
+  audios.forEach(function (a) {
+    var src = srcOf(a), kPos = 'udrus:pos:' + src, kDone = 'udrus:done:' + src;
+    if (store.get(kDone)) { markDone(a); done++; }
+    var restored = false, last = 0;
+    a.addEventListener('loadedmetadata', function () {
+      if (restored) return; restored = true;
+      var p = parseFloat(store.get(kPos) || '0');
+      if (p > 10 && a.duration && p < a.duration - 20) { try { a.currentTime = p; } catch (e) {} }
+    });
+    a.addEventListener('play', function () {
+      audios.forEach(function (o) { if (o !== a && !o.paused) o.pause(); });
+      store.set('udrus:last:' + page, src);
+    });
+    a.addEventListener('timeupdate', function () {
+      var now = Date.now(); if (now - last < 4000) return; last = now;
+      if (a.currentTime > 5) store.set(kPos, String(a.currentTime));
+      if (a.duration && a.currentTime / a.duration > 0.9 && !store.get(kDone)) { store.set(kDone, '1'); markDone(a); }
+    });
+    a.addEventListener('ended', function () { store.set(kDone, '1'); store.set(kPos, '0'); markDone(a); });
+  });
+  // Плашка «Продолжить» под заголовком страницы
+  var lastSrc = store.get('udrus:last:' + page), hero = document.querySelector('.seminar-page-hero__inner');
+  if (!hero || (!lastSrc && !done)) return;
+  var box = document.createElement('div'); box.className = 'lesson-resume';
+  var target = null;
+  audios.forEach(function (a) { if (srcOf(a) === lastSrc) target = a; });
+  if (target && !store.get('udrus:done:' + lastSrc)) {
+    var pos = parseFloat(store.get('udrus:pos:' + lastSrc) || '0');
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-outline lesson-resume__btn';
+    btn.textContent = '▶ Продолжить: ' + (target.getAttribute('aria-label') || titleOf(target)) + (pos > 10 ? ' — с ' + fmt(pos) : '');
+    btn.addEventListener('click', function () {
+      var c = cardOf(target); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var pr = target.play(); if (pr && pr.catch) pr.catch(function () {});
+    });
+    box.appendChild(btn);
+  }
+  var cnt = document.createElement('span'); cnt.className = 'lesson-resume__count';
+  cnt.textContent = 'Прослушано: ' + done + ' из ' + audios.length;
+  box.appendChild(cnt);
+  hero.appendChild(box);
+})();

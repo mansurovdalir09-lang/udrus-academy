@@ -3185,3 +3185,23 @@ body::before {
     display: none;
   }
 }
+
+/* Прогресс прослушивания аудиоуроков */
+.lesson-listened {
+  font-size: .72em;
+  letter-spacing: .06em;
+  color: var(--color-text-muted);
+}
+.seminar-lesson-card.is-listened { border-left-color: rgba(201,169,110,.45); }
+.lesson-resume {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+}
+.lesson-resume__count {
+  font-size: .85rem;
+  color: var(--color-text-muted);
+}
