@@ -554,7 +554,7 @@ document.addEventListener('click', e => {
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   var page = location.pathname.split('/').pop() || 'index.html';
-  function srcOf(a) { var s = a.querySelector('source'); return (s && s.getAttribute('src')) || a.getAttribute('src') || ''; }
+  function srcOf(a) { var s = a.querySelector('source'); var u = (s && s.getAttribute('src')) || a.getAttribute('src') || ''; var i = u.indexOf('audio/'); return i >= 0 ? u.slice(i) : u; }
   function fmt(sec) { sec = Math.floor(sec); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function cardOf(a) { return a.closest('.seminar-lesson-card'); }
   function titleOf(a) { var h = cardOf(a) && cardOf(a).querySelector('.lesson-number'); return h ? h.textContent.trim() : 'урок'; }
